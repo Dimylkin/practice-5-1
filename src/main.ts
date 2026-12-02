@@ -6,12 +6,8 @@ import { filterByTitle, sortBooks } from './task5-utils';
 import { BookCatalog } from './task6-classes';
 import { Wishlist } from './task7-wishlist';
 import { createBook as createServerBook, deleteBook, fetchBooks } from './api';
-
-type AsyncState<T> =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'success', data: T }
-  | { status: 'error', message: string };
+import { initApp } from './loading';
+import type { AsyncState, BookSource } from './loading';
 
 let state: AsyncState<Book[]> = { status: 'loading' };
 let errorMessage = '';
@@ -163,7 +159,7 @@ function render() {
       message.textContent = state.message;
       const retryBtn = document.createElement('button');
       retryBtn.textContent = 'Повторить попытку';
-      retryBtn.addEventListener('click', initApp);
+      retryBtn.addEventListener('click', reload);
       message.append(document.createElement('br'), retryBtn);
       bookList.append(message);
       break;
@@ -171,15 +167,9 @@ function render() {
   }
 }
 
-async function initApp() {
-  state = { status: 'loading' };
-  render();
-  try {
-    const books = await fetchBooks();
-    state = { status: 'success', data: books };
-  } catch (error) {
-    state = { status: 'error', message: error instanceof Error ? error.message : 'Неизвестная ошибка' };
-  }
+function publish(next: AsyncState<Book[]>) {
+  state = next;
+  if (next.status === 'success') catalog = new BookCatalog('main', next.data);
   render();
 }
 
@@ -208,8 +198,18 @@ async function updateBooks(change: () => Promise<Book[]>): Promise<boolean> {
   }
 }
 
+const memorySource: BookSource = {
+  async load() {
+    return [{ id: 'local-1', title: 'Солярис', authors: ['Станислав Лем'] }];
+  },
+};
+
+const httpSource: BookSource = { load: fetchBooks };
+const source: BookSource = httpSource;
+const reload = () => initApp(source, publish);
+
 // Первичная отрисовка
-initApp();
+void reload();
 
 // ============================================================
 // ОБРАБОТЧИК ФОРМЫ

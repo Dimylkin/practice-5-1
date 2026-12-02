@@ -22,6 +22,45 @@ export function mapBookFromDTO(dto: BookDTO): Book {
   };
 }
 
+export function parseBookList(raw: unknown): Book[] {
+  if (!Array.isArray(raw)) {
+    throw new Error('Некорректные данные: books');
+  }
+
+  const books: Book[] = [];
+
+  for (let i = 0; i < raw.length; i += 1) {
+    const item: unknown = raw[i];
+    const path = `books[${i}]`;
+
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+      throw new Error(`Некорректные данные: ${path}`);
+    }
+
+    const dto = item as Record<string, unknown>;
+
+    if (typeof dto.id !== 'string') {
+      throw new Error(`Некорректные данные: ${path}.id`);
+    }
+    if (typeof dto.title !== 'string') {
+      throw new Error(`Некорректные данные: ${path}.title`);
+    }
+    if (typeof dto.author !== 'string') {
+      throw new Error(`Некорректные данные: ${path}.author`);
+    }
+    if (dto.year !== undefined && typeof dto.year !== 'number') {
+      throw new Error(`Некорректные данные: ${path}.year`);
+    }
+    if (dto.rating !== undefined && typeof dto.rating !== 'number') {
+      throw new Error(`Некорректные данные: ${path}.rating`);
+    }
+
+    books.push(mapBookFromDTO(dto as unknown as BookDTO));
+  }
+
+  return books;
+}
+
 export function mapBookToDTO(book: Book): CreateBookDTO {
   return {
     title: book.title,
@@ -40,8 +79,8 @@ async function ensureOk(response: Response): Promise<void> {
 export async function fetchBooks(): Promise<Book[]> {
   const response = await fetch(API_URL);
   await ensureOk(response);
-  const books: BookDTO[] = await response.json();
-  return books.map(mapBookFromDTO);
+  const raw: unknown = await response.json();
+  return parseBookList(raw);
 }
 
 export async function createBook(book: Book): Promise<Book> {
